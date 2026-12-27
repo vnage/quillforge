@@ -2,12 +2,18 @@ type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 interface Language { id: string; name: string; ext: string; project: boolean }
 interface RunOutput { output: string; success: boolean; timed_out: boolean }
 
-const bridge = (window as unknown as { __TAURI__?: { core: { invoke: Invoke } } }).__TAURI__;
+interface AppWindow {
+  minimize(): Promise<void>; toggleMaximize(): Promise<void>; close(): Promise<void>;
+  isMaximized(): Promise<boolean>; onResized(handler: () => void): Promise<unknown>;
+}
+interface Tauri { core: { invoke: Invoke }; window?: { getCurrentWindow(): AppWindow } }
+const bridge = (window as unknown as { __TAURI__?: Tauri }).__TAURI__;
 const invoke: Invoke = bridge?.core.invoke ?? (() => Promise.reject("Функция доступна только в приложении"));
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const doc = $("doc"), page = $("page"), code = $<HTMLTextAreaElement>("code");
 const language = $<HTMLSelectElement>("language"), font = $<HTMLSelectElement>("font");
+const panel = $("toolbar");
 let languages: Language[] = [];
 let mode: "text" | "code" = "text";
 const paths: { text: string | null; code: string | null } = { text: null, code: null };
@@ -75,7 +81,7 @@ async function addGraph(spec: string, x: number, y: number) {
   card.dataset.graph = spec;
   const place = (left: number, top: number) => {
     card.dataset.x = String(Math.max(0, left));
-    card.dataset.y = String(Math.max(0, top));
+    card.dataset.y = String(Math.max(panel.offsetHeight + 20, top));
     card.style.left = `${card.dataset.x}px`;
     card.style.top = `${card.dataset.y}px`;
   };
@@ -131,6 +137,7 @@ function setMode(next: "text" | "code") {
   $("codeView").hidden = $("codeTools").hidden = next !== "code";
   $("modeText").classList.toggle("active", next === "text");
   $("modeCode").classList.toggle("active", next === "code");
+  $("modes").classList.toggle("code", next === "code");
 }
 
 function updateNumbers() {
@@ -253,7 +260,7 @@ on("addLanguage", "click", async () => {
 on("graph", "click", () => $<HTMLDialogElement>("graphDialog").showModal());
 on("graphDialog", "close", async () => {
   if ($<HTMLDialogElement>("graphDialog").returnValue !== "ok") return;
-  await addGraph($<HTMLTextAreaElement>("spec").value, 24, page.scrollTop + 24);
+  await addGraph($<HTMLTextAreaElement>("spec").value, 24, page.scrollTop + panel.offsetHeight + 24);
   saveDraft();
 });
 on("image", "change", async (e) => {
@@ -277,6 +284,71 @@ on("image", "change", async (e) => {
   saveDraft();
 });
 on("tray", "change", (e) => invoke("set_tray", { enabled: (e.target as HTMLInputElement).checked }));
+
+/* Тема: сохраненный выбор, иначе системная. */
+function setTheme(theme: "light" | "dark") {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "dark" ? "Светлая тема" : "Темная тема";
+}
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+function savedTheme(): "light" | "dark" | null {
+  try {
+    const value = localStorage.getItem("theme");
+    return value === "light" || value === "dark" ? value : null;
+  } catch { return null; }
+}
+setTheme(savedTheme() ?? (systemDark.matches ? "dark" : "light"));
+systemDark.addEventListener("change", () => { if (!savedTheme()) setTheme(systemDark.matches ? "dark" : "light"); });
+on("theme", "click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(next);
+  try { localStorage.setItem("theme", next); } catch { /* выбор действует до закрытия */ }
+});
+
+/* Собственная рамка окна. */
+const appWindow = bridge?.window?.getCurrentWindow();
+$("windowControls").hidden = !appWindow;
+if (appWindow) {
+  on("minimize", "click", () => appWindow.minimize());
+  on("maximize", "click", () => appWindow.toggleMaximize());
+  on("close", "click", () => appWindow.close());
+  const sync = async () => { $("shell").classList.toggle("maximized", await appWindow.isMaximized()); };
+  void appWindow.onResized(() => void sync().catch(notify)).catch(notify);
+}
+
+/* Содержимое прокручивается под стеклянной панелью, поэтому нужна ее высота. */
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty("--top", `${panel.offsetHeight}px`);
+}).observe(panel);
+
+/* Блик на стекле следует за курсором. */
+document.addEventListener("pointermove", (e) => {
+  const glass = (e.target as Element).closest?.<HTMLElement>(".glass");
+  if (!glass) return;
+  const box = glass.getBoundingClientRect();
+  glass.style.setProperty("--mx", `${e.clientX - box.left}px`);
+  glass.style.setProperty("--my", `${e.clientY - box.top}px`);
+});
+
+/* Горячие клавиши по физическим кнопкам, чтобы работали в любой раскладке. */
+const SHORTCUTS: Record<string, string> = {
+  KeyN: "new", KeyO: "open", KeyS: "save", Enter: "run", Digit1: "modeText", Digit2: "modeCode",
+};
+document.addEventListener("keydown", (e) => {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (e.code === "F5" || (ctrl && (e.code === "KeyR" || e.code === "KeyP"))) return e.preventDefault();
+  if (!ctrl || e.altKey || $<HTMLDialogElement>("graphDialog").open) return;
+  if (e.shiftKey && e.code === "KeyL") { e.preventDefault(); $("theme").click(); return; }
+  if (e.shiftKey && e.code === "KeyS") paths[mode] = null;
+  const id = SHORTCUTS[e.code];
+  if (!id || (id === "run" && mode !== "code")) return;
+  e.preventDefault();
+  $(id).click();
+});
+/* Меню браузера не нужно, кроме полей ввода, где есть вырезание и вставка. */
+document.addEventListener("contextmenu", (e) => {
+  if (!(e.target as Element).closest?.("#doc, textarea, input, #output, #markdown")) e.preventDefault();
+});
 
 async function start() {
   try {
