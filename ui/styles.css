@@ -1,0 +1,57 @@
+:root {
+  --paper: #FFFFF0;
+  --cream: #FFEBCD;
+  --green: #21421E;
+  --deep: #142300;
+  --brown: #39352A;
+  /* Заменяется из main.ts на точную логистическую кривую. */
+  --ease: cubic-bezier(.65, 0, .35, 1);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100vh; display: flex; flex-direction: column;
+  background: var(--cream); color: var(--brown); font: 14px/1.5 system-ui, sans-serif;
+}
+.glass {
+  background: rgba(255, 255, 240, .72);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  border: 1px solid rgba(57, 53, 42, .18);
+}
+header { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 10px; padding: 8px 12px; border-radius: 14px; z-index: 3; }
+nav, .group, menu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+menu { justify-content: flex-end; padding: 0; }
+button, select, input, .file {
+  font: inherit; color: var(--deep); background: var(--paper);
+  border: 1px solid rgba(57, 53, 42, .3); border-radius: 8px; padding: 4px 10px;
+}
+button, .file { cursor: pointer; transition: transform .25s var(--ease), background-color .25s var(--ease); }
+button:hover, .file:hover { transform: translateY(-1px); background: var(--cream); }
+button.active, #run { background: var(--green); color: var(--paper); }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+main { flex: 1; min-height: 0; padding: 0 10px 10px; }
+.view { height: 100%; animation: enter .45s var(--ease); }
+#page { position: relative; overflow: auto; background: var(--paper); border-radius: 12px; }
+#doc { min-height: 100%; max-width: 760px; margin: 0 auto; padding: 40px 32px; outline: none; font: 17px/1.65 serif; color: var(--deep); }
+#doc pre { font-size: 9px; line-height: 1; overflow: auto; }
+figure.graph { position: absolute; width: 280px; margin: 0; padding: 6px; border-radius: 14px; animation: enter .5s var(--ease); }
+figure.graph header { display: flex; justify-content: space-between; margin: 0 0 4px; padding: 0; cursor: move; touch-action: none; }
+figure.graph svg { display: block; width: 100%; background: var(--paper); border-radius: 8px; }
+#codeView { display: flex; flex-direction: column; gap: 8px; }
+.editor { flex: 2; min-height: 0; display: flex; background: var(--deep); border-radius: 12px; overflow: hidden; }
+#numbers, #code { margin: 0; padding: 12px; font: 14px/1.5 ui-monospace, monospace; background: transparent; color: var(--paper); }
+#numbers { min-width: 52px; text-align: right; opacity: .55; overflow: hidden; }
+#code { flex: 1; border: 0; resize: none; white-space: pre; tab-size: 4; caret-color: var(--cream); }
+#markdown, #output { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 12px; border-radius: 12px; background: var(--paper); }
+#output { white-space: pre-wrap; border-left: 4px solid var(--green); }
+dialog { width: min(440px, 92vw); border-radius: 16px; color: var(--deep); }
+dialog[open] { animation: enter .45s var(--ease); }
+dialog::backdrop { background: rgba(20, 35, 0, .3); }
+dialog textarea { width: 100%; font-family: ui-monospace, monospace; }
+#status { position: fixed; right: 18px; bottom: 18px; padding: 6px 12px; border-radius: 8px; background: var(--green); color: var(--paper); transform: translateY(80px); transition: transform .45s var(--ease); z-index: 4; }
+#status.show { transform: none; }
+/* Анимируется только transform: прозрачность предка отключает размытие. */
+@keyframes enter { from { transform: translateY(18px) scale(.985); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
