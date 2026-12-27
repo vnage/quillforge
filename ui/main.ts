@@ -13,7 +13,6 @@ const invoke: Invoke = bridge?.core.invoke ?? (() => Promise.reject("Функц�
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const doc = $("doc"), page = $("page"), code = $<HTMLTextAreaElement>("code");
 const language = $<HTMLSelectElement>("language"), font = $<HTMLSelectElement>("font");
-const panel = $("toolbar");
 let languages: Language[] = [];
 let mode: "text" | "code" = "text";
 const paths: { text: string | null; code: string | null } = { text: null, code: null };
@@ -81,7 +80,7 @@ async function addGraph(spec: string, x: number, y: number) {
   card.dataset.graph = spec;
   const place = (left: number, top: number) => {
     card.dataset.x = String(Math.max(0, left));
-    card.dataset.y = String(Math.max(panel.offsetHeight + 20, top));
+    card.dataset.y = String(Math.max(12, top));
     card.style.left = `${card.dataset.x}px`;
     card.style.top = `${card.dataset.y}px`;
   };
@@ -131,6 +130,20 @@ function saveDraft() {
   } catch { /* хранилище может быть недоступно */ }
 }
 
+/* Название файла в заголовке и сведения в нижней строке. */
+function refreshLabels() {
+  $("docName").textContent = paths[mode]?.split(/[\\/]/).pop() ?? "Без названия";
+  if (mode === "text") {
+    const words = (doc.textContent ?? "").match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+    $("position").textContent = "";
+    $("counter").textContent = `Слов: ${words}`;
+  } else {
+    const before = code.value.slice(0, code.selectionStart).split("\n");
+    $("position").textContent = `Строка ${before.length}, столбец ${before[before.length - 1].length + 1}`;
+    $("counter").textContent = `Символов: ${code.value.length}`;
+  }
+}
+
 function setMode(next: "text" | "code") {
   mode = next;
   $("page").hidden = $("textTools").hidden = next !== "text";
@@ -138,6 +151,7 @@ function setMode(next: "text" | "code") {
   $("modeText").classList.toggle("active", next === "text");
   $("modeCode").classList.toggle("active", next === "code");
   $("modes").classList.toggle("code", next === "code");
+  refreshLabels();
 }
 
 function updateNumbers() {
@@ -188,7 +202,8 @@ doc.addEventListener("paste", (e) => {
   e.preventDefault();
   document.execCommand("insertHTML", false, toHtml(sanitize(html)));
 });
-doc.addEventListener("input", saveDraft);
+doc.addEventListener("input", () => { saveDraft(); refreshLabels(); });
+for (const event of ["input", "keyup", "click"]) code.addEventListener(event, refreshLabels);
 code.addEventListener("input", () => { updateNumbers(); saveDraft(); });
 code.addEventListener("scroll", () => { $("numbers").scrollTop = code.scrollTop; });
 code.addEventListener("keydown", (e) => {
@@ -206,6 +221,7 @@ on("new", "click", async () => {
   paths[mode] = null;
   if (mode === "text") await loadDocument(""); else { code.value = ""; updateNumbers(); }
   saveDraft();
+  refreshLabels();
 });
 on("open", "click", async () => {
   const file = await invoke<{ path: string; content: string } | null>("open_file");
@@ -223,25 +239,29 @@ on("open", "click", async () => {
   }
   paths[mode] = file.path;
   saveDraft();
+  refreshLabels();
 });
 on("save", "click", async () => {
   const name = mode === "text" ? "document.html" : `main.${currentLanguage()?.ext ?? "md"}`;
   const content = mode === "text" ? documentHtml() : code.value;
   const saved = await invoke<string | null>("save_file", { path: paths[mode], name, content });
-  if (saved) { paths[mode] = saved; notify(`Сохранено: ${saved}`); }
+  if (saved) { paths[mode] = saved; refreshLabels(); notify(`Сохранено: ${saved}`); }
 });
 
 on("run", "click", async () => {
   const output = $("output"), button = $<HTMLButtonElement>("run");
   button.disabled = true;
-  output.textContent = "Выполняется...";
+  output.textContent = "";
+  $("runState").textContent = "Выполняется";
   try {
     const projectDir = currentLanguage()?.project ? $<HTMLInputElement>("projectDir").value : null;
     const r = await invoke<RunOutput>("run_code", { language: language.value, source: code.value, projectDir });
     const state = r.timed_out ? "Превышено время выполнения" : r.success ? "Готово" : "Ошибка";
-    output.textContent = `${r.output}\n${state}`;
+    output.textContent = r.output;
+    $("runState").textContent = state;
   } catch (e) {
     output.textContent = String(e);
+    $("runState").textContent = "Ошибка";
   } finally {
     button.disabled = false;
   }
@@ -251,8 +271,11 @@ on("preview", "click", async () => {
   if (box.hidden) box.innerHTML = await invoke<string>("render_markdown", { source: code.value });
   box.hidden = !box.hidden;
 });
-on("addLanguage", "click", async () => {
-  await invoke("add_language", { line: $<HTMLInputElement>("custom").value });
+on("newLanguage", "click", () => $<HTMLDialogElement>("languageDialog").showModal());
+on("languageDialog", "close", async () => {
+  if ($<HTMLDialogElement>("languageDialog").returnValue !== "ok") return;
+  const line = ["langId", "langName", "langExt", "langBuild", "langRun"].map((id) => $<HTMLInputElement>(id).value.trim()).join("|");
+  await invoke("add_language", { line });
   await loadLanguages();
   notify("Язык добавлен");
 });
@@ -260,7 +283,7 @@ on("addLanguage", "click", async () => {
 on("graph", "click", () => $<HTMLDialogElement>("graphDialog").showModal());
 on("graphDialog", "close", async () => {
   if ($<HTMLDialogElement>("graphDialog").returnValue !== "ok") return;
-  await addGraph($<HTMLTextAreaElement>("spec").value, 24, page.scrollTop + panel.offsetHeight + 24);
+  await addGraph($<HTMLTextAreaElement>("spec").value, 24, page.scrollTop + 24);
   saveDraft();
 });
 on("image", "change", async (e) => {
@@ -285,24 +308,27 @@ on("image", "change", async (e) => {
 });
 on("tray", "change", (e) => invoke("set_tray", { enabled: (e.target as HTMLInputElement).checked }));
 
-/* Тема: сохраненный выбор, иначе системная. */
-function setTheme(theme: "light" | "dark") {
-  document.documentElement.dataset.theme = theme;
-  $("theme").textContent = theme === "dark" ? "Светлая тема" : "Темная тема";
-}
+/* Тема: выбор пользователя или системная. */
+type ThemeChoice = "system" | "light" | "dark";
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
-function savedTheme(): "light" | "dark" | null {
-  try {
-    const value = localStorage.getItem("theme");
-    return value === "light" || value === "dark" ? value : null;
-  } catch { return null; }
+let themeChoice: ThemeChoice = "system";
+try {
+  const saved = localStorage.getItem("theme");
+  if (saved === "light" || saved === "dark") themeChoice = saved;
+} catch { /* хранилище может быть недоступно */ }
+function setTheme(choice: ThemeChoice) {
+  themeChoice = choice;
+  document.documentElement.dataset.theme = choice === "system" ? (systemDark.matches ? "dark" : "light") : choice;
+  try { localStorage.setItem("theme", choice); } catch { /* выбор действует до закрытия */ }
 }
-setTheme(savedTheme() ?? (systemDark.matches ? "dark" : "light"));
-systemDark.addEventListener("change", () => { if (!savedTheme()) setTheme(systemDark.matches ? "dark" : "light"); });
-on("theme", "click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  setTheme(next);
-  try { localStorage.setItem("theme", next); } catch { /* выбор действует до закрытия */ }
+setTheme(themeChoice);
+systemDark.addEventListener("change", () => setTheme(themeChoice));
+on("theme", "click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+const themeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="themeChoice"]'));
+themeRadios.forEach((radio) => { radio.onchange = () => setTheme(radio.value as ThemeChoice); });
+on("settings", "click", () => {
+  themeRadios.forEach((radio) => { radio.checked = radio.value === themeChoice; });
+  $<HTMLDialogElement>("settingsDialog").showModal();
 });
 
 /* Собственная рамка окна. */
@@ -315,11 +341,6 @@ if (appWindow) {
   const sync = async () => { $("shell").classList.toggle("maximized", await appWindow.isMaximized()); };
   void appWindow.onResized(() => void sync().catch(notify)).catch(notify);
 }
-
-/* Содержимое прокручивается под стеклянной панелью, поэтому нужна ее высота. */
-new ResizeObserver(() => {
-  document.documentElement.style.setProperty("--top", `${panel.offsetHeight}px`);
-}).observe(panel);
 
 /* Блик на стекле следует за курсором. */
 document.addEventListener("pointermove", (e) => {
@@ -337,7 +358,7 @@ const SHORTCUTS: Record<string, string> = {
 document.addEventListener("keydown", (e) => {
   const ctrl = e.ctrlKey || e.metaKey;
   if (e.code === "F5" || (ctrl && (e.code === "KeyR" || e.code === "KeyP"))) return e.preventDefault();
-  if (!ctrl || e.altKey || $<HTMLDialogElement>("graphDialog").open) return;
+  if (!ctrl || e.altKey || document.querySelector("dialog[open]")) return;
   if (e.shiftKey && e.code === "KeyL") { e.preventDefault(); $("theme").click(); return; }
   if (e.shiftKey && e.code === "KeyS") paths[mode] = null;
   const id = SHORTCUTS[e.code];
@@ -360,4 +381,4 @@ async function start() {
   await loadLanguages();
   $<HTMLInputElement>("tray").checked = await invoke<boolean>("get_tray");
 }
-start().catch(notify);
+start().catch(notify).finally(refreshLabels);
