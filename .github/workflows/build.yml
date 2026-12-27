@@ -18,6 +18,29 @@ jobs:
       - run: cargo install tauri-cli --version "^2" --locked
       - run: cargo tauri build
         working-directory: src-tauri
+      - name: Smoke test
+        run: |
+          sudo apt-get install -y xvfb xdotool imagemagick dbus-x11 ./src-tauri/target/release/bundle/deb/*.deb
+          cat > "$RUNNER_TEMP/smoke.sh" <<'SH'
+          set -eu
+          quillforge &
+          app=$!
+          sleep 12
+          kill -0 "$app"
+          window=$(xdotool search --onlyvisible --name Quillforge | head -n 1)
+          test -n "$window"
+          import -window root app-light.png
+          xdotool windowfocus "$window" || true
+          xdotool key ctrl+shift+l ctrl+2
+          sleep 3
+          import -window root app-dark.png
+          kill "$app"
+          SH
+          WEBKIT_DISABLE_DMABUF_RENDERER=1 xvfb-run -a -s "-screen 0 1100x720x24" dbus-run-session -- bash "$RUNNER_TEMP/smoke.sh"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app-*.png
       - uses: actions/upload-artifact@v4
         with:
           name: quillforge-deb
