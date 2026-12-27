@@ -7,15 +7,27 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="glass">
-    <nav>
-      <button id="modeText" class="active">Текст</button>
-      <button id="modeCode">Код</button>
+<div id="shell">
+  <div id="titlebar" data-tauri-drag-region>
+    <strong data-tauri-drag-region>Quillforge</strong>
+    <button id="theme" title="Ctrl+Shift+L">Темная тема</button>
+    <div id="windowControls">
+      <button id="minimize" aria-label="Свернуть" title="Свернуть"></button>
+      <button id="maximize" aria-label="Развернуть" title="Развернуть"></button>
+      <button id="close" aria-label="Закрыть" title="Закрыть"></button>
+    </div>
+  </div>
+  <div id="workspace">
+  <header id="toolbar" class="glass">
+    <nav id="modes">
+      <span class="thumb"></span>
+      <button id="modeText" class="active" title="Ctrl+1">Текст</button>
+      <button id="modeCode" title="Ctrl+2">Код</button>
     </nav>
     <div class="group">
-      <button id="new">Новый</button>
-      <button id="open">Открыть</button>
-      <button id="save">Сохранить</button>
+      <button id="new" title="Ctrl+N">Новый</button>
+      <button id="open" title="Ctrl+O">Открыть</button>
+      <button id="save" title="Ctrl+S">Сохранить</button>
       <label><input type="checkbox" id="tray"> Быстрый запуск из трея</label>
     </div>
     <div class="group" id="textTools">
@@ -36,7 +48,7 @@
     <div class="group" id="codeTools" hidden>
       <select id="language" aria-label="Язык"></select>
       <input id="projectDir" placeholder="Каталог проекта" hidden>
-      <button id="run">Запустить</button>
+      <button id="run" title="Ctrl+Enter">Запустить</button>
       <button id="preview">Просмотр Markdown</button>
       <input id="custom" placeholder="id|название|расширение|сборка|запуск">
       <button id="addLanguage">Добавить язык</button>
@@ -56,6 +68,8 @@
       <pre id="output" aria-live="polite"></pre>
     </section>
   </main>
+  </div>
+</div>
 
   <dialog id="graphDialog" class="glass">
     <form method="dialog">
