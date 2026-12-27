@@ -148,10 +148,10 @@ pub fn render(spec: &str) -> Result<String, String> {
         let p = sx(f64::from(i));
         let w = if i == 0 { 1.5 } else { 0.3 };
         svg += &format!(
-            r##"<path d="M{p} 0V400M0 {p}H400" stroke="#39352A" stroke-width="{w}" opacity="0.5"/>"##
+            r##"<path d="M{p} 0V400M0 {p}H400" stroke="#6F6E5E" stroke-width="{w}" opacity="0.5"/>"##
         );
     }
-    let stroke = r##"stroke="#21421E" stroke-width="2.5""##;
+    let stroke = r##"stroke="#3F5D38" stroke-width="2.5""##;
     for line in spec.lines().map(str::trim).filter(|l| !l.is_empty()) {
         let (head, rest) = line.split_once(' ').unwrap_or((line, ""));
         if ["circle", "line", "polygon"].contains(&head) {
