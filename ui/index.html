@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quillforge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="glass">
+    <nav>
+      <button id="modeText" class="active">Текст</button>
+      <button id="modeCode">Код</button>
+    </nav>
+    <div class="group">
+      <button id="new">Новый</button>
+      <button id="open">Открыть</button>
+      <button id="save">Сохранить</button>
+      <label><input type="checkbox" id="tray"> Быстрый запуск из трея</label>
+    </div>
+    <div class="group" id="textTools">
+      <button data-cmd="bold">Жирный</button>
+      <button id="semibold">Полужирный</button>
+      <button data-cmd="italic">Курсив</button>
+      <button data-cmd="underline">Подчеркнутый</button>
+      <button data-cmd="strikeThrough">Зачеркнутый</button>
+      <select id="font" aria-label="Шрифт">
+        <option value="serif">С засечками</option>
+        <option value="sans-serif">Без засечек</option>
+        <option value="monospace">Моноширинный</option>
+      </select>
+      <label class="file">Добавить шрифт<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2"></label>
+      <button id="graph">График</button>
+      <label class="file">Символьная графика<input type="file" id="image" accept=".png,.webp,.jpg,.jpeg"></label>
+    </div>
+    <div class="group" id="codeTools" hidden>
+      <select id="language" aria-label="Язык"></select>
+      <input id="projectDir" placeholder="Каталог проекта" hidden>
+      <button id="run">Запустить</button>
+      <button id="preview">Просмотр Markdown</button>
+      <input id="custom" placeholder="id|название|расширение|сборка|запуск">
+      <button id="addLanguage">Добавить язык</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="page" class="view">
+      <div id="doc" contenteditable="true" spellcheck="true"></div>
+    </section>
+    <section id="codeView" class="view" hidden>
+      <div class="editor">
+        <pre id="numbers">1</pre>
+        <textarea id="code" spellcheck="false" wrap="off" aria-label="Исходный код"></textarea>
+      </div>
+      <article id="markdown" hidden></article>
+      <pre id="output" aria-live="polite"></pre>
+    </section>
+  </main>
+
+  <dialog id="graphDialog" class="glass">
+    <form method="dialog">
+      <p>По одной фигуре в строке: y = sin(x), circle 0 0 3, line 0 0 4 4, polygon 0 0 4 0 2 3</p>
+      <textarea id="spec" rows="5">y = sin(x)</textarea>
+      <menu><button value="cancel">Отмена</button><button value="ok">Построить</button></menu>
+    </form>
+  </dialog>
+  <div id="status" role="status"></div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
