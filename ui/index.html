@@ -9,76 +9,111 @@
 <body>
 <div id="shell">
   <div id="titlebar" data-tauri-drag-region>
-    <strong data-tauri-drag-region>Quillforge</strong>
-    <button id="theme" title="Ctrl+Shift+L">Темная тема</button>
-    <div id="windowControls">
-      <button id="minimize" aria-label="Свернуть" title="Свернуть"></button>
-      <button id="maximize" aria-label="Развернуть" title="Развернуть"></button>
-      <button id="close" aria-label="Закрыть" title="Закрыть"></button>
-    </div>
-  </div>
-  <div id="workspace">
-  <header id="toolbar" class="glass">
-    <nav id="modes">
+    <div id="brand" data-tauri-drag-region><span id="mark" data-tauri-drag-region></span><span id="docName" data-tauri-drag-region>Без названия</span></div>
+    <nav id="modes" class="segment">
       <span class="thumb"></span>
       <button id="modeText" class="active" title="Ctrl+1">Текст</button>
       <button id="modeCode" title="Ctrl+2">Код</button>
     </nav>
-    <div class="group">
-      <button id="new" title="Ctrl+N">Новый</button>
-      <button id="open" title="Ctrl+O">Открыть</button>
-      <button id="save" title="Ctrl+S">Сохранить</button>
-      <label><input type="checkbox" id="tray"> Быстрый запуск из трея</label>
-    </div>
-    <div class="group" id="textTools">
-      <button data-cmd="bold">Жирный</button>
-      <button id="semibold">Полужирный</button>
-      <button data-cmd="italic">Курсив</button>
-      <button data-cmd="underline">Подчеркнутый</button>
-      <button data-cmd="strikeThrough">Зачеркнутый</button>
-      <select id="font" aria-label="Шрифт">
-        <option value="serif">С засечками</option>
-        <option value="sans-serif">Без засечек</option>
-        <option value="monospace">Моноширинный</option>
-      </select>
-      <label class="file">Добавить шрифт<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2"></label>
-      <button id="graph">График</button>
-      <label class="file">Символьная графика<input type="file" id="image" accept=".png,.webp,.jpg,.jpeg"></label>
-    </div>
-    <div class="group" id="codeTools" hidden>
-      <select id="language" aria-label="Язык"></select>
-      <input id="projectDir" placeholder="Каталог проекта" hidden>
-      <button id="run" title="Ctrl+Enter">Запустить</button>
-      <button id="preview">Просмотр Markdown</button>
-      <input id="custom" placeholder="id|название|расширение|сборка|запуск">
-      <button id="addLanguage">Добавить язык</button>
-    </div>
-  </header>
-
-  <main>
-    <section id="page" class="view">
-      <div id="doc" contenteditable="true" spellcheck="true"></div>
-    </section>
-    <section id="codeView" class="view" hidden>
-      <div class="editor">
-        <pre id="numbers">1</pre>
-        <textarea id="code" spellcheck="false" wrap="off" aria-label="Исходный код"></textarea>
+    <div id="actions">
+      <button id="new" class="icon" title="Новый (Ctrl+N)" aria-label="Новый"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6M12 12v6M9 15h6"/></svg></button>
+      <button id="open" class="icon" title="Открыть (Ctrl+O)" aria-label="Открыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+      <button id="save" class="icon" title="Сохранить (Ctrl+S)" aria-label="Сохранить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg></button>
+      <span class="divider"></span>
+      <button id="theme" class="icon" title="Сменить тему (Ctrl+Shift+L)" aria-label="Сменить тему"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+      <button id="settings" class="icon" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+      <div id="windowControls">
+        <button id="minimize" aria-label="Свернуть" title="Свернуть"></button>
+        <button id="maximize" aria-label="Развернуть" title="Развернуть"></button>
+        <button id="close" aria-label="Закрыть" title="Закрыть"></button>
       </div>
-      <article id="markdown" hidden></article>
-      <pre id="output" aria-live="polite"></pre>
-    </section>
-  </main>
+    </div>
   </div>
+
+  <div id="workspace">
+    <main>
+      <section id="page" class="view">
+        <div id="doc" contenteditable="true" spellcheck="true" data-placeholder="Начните писать"></div>
+      </section>
+      <section id="codeView" class="view" hidden>
+        <div class="editor">
+          <pre id="numbers">1</pre>
+          <textarea id="code" spellcheck="false" wrap="off" aria-label="Исходный код" placeholder="Напишите код"></textarea>
+        </div>
+        <article id="markdown" class="panel" hidden></article>
+        <div id="console" class="panel">
+          <div class="panelHead"><span>Вывод</span><span id="runState"></span></div>
+          <pre id="output" aria-live="polite" data-placeholder="Ctrl+Enter запускает код"></pre>
+        </div>
+      </section>
+    </main>
+
+    <div id="dock" class="glass">
+      <div class="group" id="textTools">
+        <button class="icon letter" data-cmd="bold" title="Жирный"><b>B</b></button>
+        <button class="icon letter" id="semibold" title="Полужирный"><span class="semi">sB</span></button>
+        <button class="icon letter" data-cmd="italic" title="Курсив"><i>I</i></button>
+        <button class="icon letter" data-cmd="underline" title="Подчеркнутый"><u>U</u></button>
+        <button class="icon letter" data-cmd="strikeThrough" title="Зачеркнутый"><s>S</s></button>
+        <span class="divider"></span>
+        <select id="font" aria-label="Шрифт">
+          <option value="serif">С засечками</option>
+          <option value="sans-serif">Без засечек</option>
+          <option value="monospace">Моноширинный</option>
+        </select>
+        <label class="icon file" title="Добавить шрифт"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 10 5l6 14M6.5 14h7M19 9v6M16 12h6"/></svg><input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" aria-label="Добавить шрифт"></label>
+        <span class="divider"></span>
+        <button id="graph" class="icon" title="График" aria-label="График"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15c3-9 6 3 11-7"/></svg></button>
+        <label class="icon file" title="Символьная графика из изображения"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m4 16 5-4 4 3 3-2 4 3"/><circle cx="15" cy="9" r="1"/></svg><input type="file" id="image" accept=".png,.webp,.jpg,.jpeg" aria-label="Символьная графика"></label>
+      </div>
+      <div class="group" id="codeTools" hidden>
+        <select id="language" aria-label="Язык"></select>
+        <button id="newLanguage" class="icon" title="Добавить свой язык" aria-label="Добавить свой язык"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <input id="projectDir" placeholder="Каталог проекта" aria-label="Каталог проекта" hidden>
+        <span class="divider"></span>
+        <button id="preview" class="icon" title="Просмотр Markdown" aria-label="Просмотр Markdown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+        <button id="run" class="primary" title="Ctrl+Enter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Запустить</span></button>
+      </div>
+    </div>
+  </div>
+
+  <footer><span id="position"></span><span id="counter"></span></footer>
 </div>
 
-  <dialog id="graphDialog" class="glass">
-    <form method="dialog">
-      <p>По одной фигуре в строке: y = sin(x), circle 0 0 3, line 0 0 4 4, polygon 0 0 4 0 2 3</p>
-      <textarea id="spec" rows="5">y = sin(x)</textarea>
-      <menu><button value="cancel">Отмена</button><button value="ok">Построить</button></menu>
-    </form>
-  </dialog>
-  <div id="status" role="status"></div>
-  <script type="module" src="main.js"></script>
+<dialog id="graphDialog">
+  <form method="dialog">
+    <h2>Новый график</h2>
+    <p>По одной фигуре в строке: y = sin(x), circle 0 0 3, line 0 0 4 4, polygon 0 0 4 0 2 3</p>
+    <textarea id="spec" rows="5" aria-label="Описание графика">y = sin(x)</textarea>
+    <menu><button value="cancel">Отмена</button><button value="ok" class="primary">Построить</button></menu>
+  </form>
+</dialog>
+<dialog id="languageDialog">
+  <form method="dialog">
+    <h2>Свой язык</h2>
+    <p>Подстановки: {file} для файла, {out} для результата сборки.</p>
+    <label>Идентификатор<input id="langId" required pattern="[A-Za-z0-9_\-]+" placeholder="lua"></label>
+    <label>Название<input id="langName" required placeholder="Lua"></label>
+    <label>Расширение файла<input id="langExt" required pattern="[A-Za-z0-9_\-]+" placeholder="lua"></label>
+    <label>Команда сборки, если нужна<input id="langBuild"></label>
+    <label>Команда запуска<input id="langRun" required placeholder="lua {file}"></label>
+    <menu><button value="cancel" formnovalidate>Отмена</button><button value="ok" class="primary">Добавить</button></menu>
+  </form>
+</dialog>
+<dialog id="settingsDialog">
+  <form method="dialog">
+    <h2>Настройки</h2>
+    <fieldset>
+      <legend>Тема</legend>
+      <label><input type="radio" name="themeChoice" value="system"> Как в системе</label>
+      <label><input type="radio" name="themeChoice" value="light"> Светлая</label>
+      <label><input type="radio" name="themeChoice" value="dark"> Темная</label>
+    </fieldset>
+    <label class="switch"><span>Быстрый запуск из трея<small>Закрытое окно остается в трее</small></span><input type="checkbox" id="tray"></label>
+    <menu><button value="ok" class="primary">Готово</button></menu>
+  </form>
+</dialog>
+<div id="status" role="status"></div>
+<script type="module" src="main.js"></script>
 </body>
 </html>
