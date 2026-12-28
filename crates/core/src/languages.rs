@@ -10,8 +10,14 @@ pub struct Language {
     pub project: bool,
 }
 
+const PYTHON: &str = if cfg!(windows) {
+    "python {file}"
+} else {
+    "python3 {file}"
+};
+
 const BUILTIN: &[(&str, &str, &str, &str, &str, bool)] = &[
-    ("python", "Python", "py", "", "python3 {file}", false),
+    ("python", "Python", "py", "", PYTHON, false),
     ("java", "Java", "java", "", "java {file}", false),
     ("javascript", "JavaScript", "js", "", "node {file}", false),
     ("typescript", "TypeScript", "ts", "", "tsx {file}", false),
@@ -26,7 +32,7 @@ const BUILTIN: &[(&str, &str, &str, &str, &str, bool)] = &[
         false,
     ),
     ("go", "Go", "go", "", "go run {file}", false),
-    ("bash", "Bash", "sh", "", "bash {file}", false),
+    ("bash", "Bash", "sh", "", "bash {name}", false),
     (
         "rust",
         "Rust",
