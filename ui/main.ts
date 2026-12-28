@@ -1,3 +1,5 @@
+import { createLiquidGlass, supported } from "./vendor/liquid-glass/index.js";
+
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 interface Language { id: string; name: string; ext: string; project: boolean }
 interface RunOutput { output: string; success: boolean; timed_out: boolean }
@@ -72,6 +74,20 @@ const toHtml = (fragment: DocumentFragment) => {
   return box.innerHTML;
 };
 
+/* Жидкое стекло: преломление рисует библиотека на Chromium, на WebKit остаются стили. */
+const lenses = new WeakMap<HTMLElement, { destroy(): void }>();
+function addLens(el: HTMLElement, blur: number) {
+  if (!supported()) return;
+  el.classList.add("refract");
+  lenses.set(el, createLiquidGlass(el, { bevel: 20, thickness: 36, slope: 1.4, blur, dispersion: 0.9, sat: 1.2, rim: 1.2, edge: 0 }));
+}
+function removeCard(card: Element) {
+  lenses.get(card as HTMLElement)?.destroy();
+  card.remove();
+}
+addLens($("dock"), 2.5);
+document.querySelectorAll<HTMLElement>("dialog").forEach((dialog) => addLens(dialog, 6));
+
 /* Графики: свободно перемещаемые карточки поверх страницы. */
 async function addGraph(spec: string, x: number, y: number) {
   const svg = await invoke<string>("draw_plot", { spec });
@@ -88,7 +104,7 @@ async function addGraph(spec: string, x: number, y: number) {
   const bar = document.createElement("header");
   const close = document.createElement("button");
   close.textContent = "Убрать";
-  close.onclick = () => { card.remove(); saveDraft(); };
+  close.onclick = () => { removeCard(card); saveDraft(); };
   bar.append("График", close);
   card.append(bar);
   card.insertAdjacentHTML("beforeend", svg);
@@ -100,6 +116,7 @@ async function addGraph(spec: string, x: number, y: number) {
     bar.onpointerup = () => { bar.onpointermove = null; saveDraft(); };
   };
   page.append(card);
+  addLens(card, 4);
 }
 
 function documentHtml(): string {
@@ -115,7 +132,7 @@ async function loadDocument(html: string) {
   const fragment = sanitize(html);
   const graphs = Array.from(fragment.querySelectorAll<HTMLElement>("figure"));
   graphs.forEach((g) => g.remove());
-  page.querySelectorAll("figure.graph").forEach((g) => g.remove());
+  page.querySelectorAll("figure.graph").forEach(removeCard);
   doc.replaceChildren(fragment);
   for (const g of graphs) {
     await addGraph(g.dataset.graph ?? "", Number(g.dataset.x) || 0, Number(g.dataset.y) || 0).catch(notify);
