@@ -1,2 +1,3 @@
 target/
 ui/main.js
+ui/vendor/**/*.js
