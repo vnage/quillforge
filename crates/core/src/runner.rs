@@ -8,6 +8,103 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const OUTPUT_LIMIT: u64 = 256 * 1024;
 
+/// Windows: все дочерние процессы помещаются в задание и завершаются вместе с ним.
+#[cfg(windows)]
+mod job {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+
+    type Handle = *mut c_void;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct BasicLimits {
+        process_time: i64,
+        job_time: i64,
+        limit_flags: u32,
+        minimum_working_set: usize,
+        maximum_working_set: usize,
+        active_processes: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct ExtendedLimits {
+        basic: BasicLimits,
+        io_counters: [u64; 6],
+        process_memory: usize,
+        job_memory: usize,
+        peak_process_memory: usize,
+        peak_job_memory: usize,
+    }
+
+    const KILL_ON_JOB_CLOSE: u32 = 0x2000;
+    const EXTENDED_LIMIT_INFORMATION: i32 = 9;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateJobObjectW(attributes: *const c_void, name: *const u16) -> Handle;
+        fn SetInformationJobObject(
+            job: Handle,
+            class: i32,
+            info: *const c_void,
+            length: u32,
+        ) -> i32;
+        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+        fn CloseHandle(object: Handle) -> i32;
+    }
+
+    pub struct Job(Handle);
+
+    impl Job {
+        pub fn attach(child: &Child) -> Option<Job> {
+            // SAFETY: структура соответствует JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+            // дескриптор процесса действителен, пока жив `child`.
+            unsafe {
+                let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if handle.is_null() {
+                    return None;
+                }
+                let job = Job(handle);
+                let mut limits = ExtendedLimits::default();
+                limits.basic.limit_flags = KILL_ON_JOB_CLOSE;
+                let size = std::mem::size_of::<ExtendedLimits>() as u32;
+                let info = std::ptr::addr_of!(limits).cast();
+                let ready = SetInformationJobObject(job.0, EXTENDED_LIMIT_INFORMATION, info, size)
+                    != 0
+                    && AssignProcessToJobObject(job.0, child.as_raw_handle().cast()) != 0;
+                ready.then_some(job)
+            }
+        }
+    }
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            // SAFETY: дескриптор создан в `attach` и закрывается один раз.
+            unsafe { CloseHandle(self.0) };
+        }
+    }
+}
+
+/// Windows сам находит только .exe, поэтому .cmd и .bat ищутся по PATH вручную.
+fn resolve(program: &str) -> PathBuf {
+    let path = Path::new(program);
+    if cfg!(windows) && path.components().count() == 1 && path.extension().is_none() {
+        let paths = std::env::var_os("PATH").unwrap_or_default();
+        let found = std::env::split_paths(&paths)
+            .flat_map(|dir| ["exe", "cmd", "bat"].map(|ext| dir.join(program).with_extension(ext)))
+            .find(|candidate| candidate.is_file());
+        if let Some(found) = found {
+            return found;
+        }
+    }
+    path.into()
+}
+
 #[derive(Debug)]
 pub struct RunResult {
     pub output: String,
@@ -61,7 +158,7 @@ fn step(
     let (program, args) = argv.split_first().ok_or("Пустая команда")?;
     let out = File::create(log).map_err(|e| e.to_string())?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
-    let mut cmd = Command::new(program);
+    let mut cmd = Command::new(resolve(program));
     cmd.args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
@@ -72,9 +169,17 @@ fn step(
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("Не удалось запустить {program}: {e}"))?;
+    #[cfg(windows)]
+    let job = job::Job::attach(&child);
     let start = Instant::now();
     let (success, timed_out) = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
@@ -89,6 +194,8 @@ fn step(
         std::thread::sleep(Duration::from_millis(10));
     };
     kill_group(child.id());
+    #[cfg(windows)]
+    drop(job);
     let mut bytes = Vec::new();
     File::open(log)
         .and_then(|f| f.take(OUTPUT_LIMIT).read_to_end(&mut bytes))
@@ -119,10 +226,14 @@ pub fn run(
         };
         let (file, out, dir) = (
             file.display().to_string(),
-            tmp.join("out").display().to_string(),
+            tmp.join(if cfg!(windows) { "out.exe" } else { "out" })
+                .display()
+                .to_string(),
             cwd.display().to_string(),
         );
+        let name = format!("main.{}", lang.ext);
         let vars = [
+            ("{name}", name.as_str()),
             ("{file}", file.as_str()),
             ("{out}", out.as_str()),
             ("{dir}", dir.as_str()),
