@@ -16,7 +16,7 @@ jobs:
       - run: cargo test
       - run: tsc -p ui
       - run: cargo install tauri-cli --version "^2" --locked
-      - run: cargo tauri build
+      - run: cargo tauri build --bundles deb
         working-directory: src-tauri
       - name: Smoke test
         run: |
@@ -45,3 +45,48 @@ jobs:
         with:
           name: quillforge-deb
           path: src-tauri/target/release/bundle/deb/*.deb
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global typescript
+      - name: Tests
+        run: |
+          set -o pipefail
+          cargo test 2>&1 | tee test.log || { echo "::error::$(grep -v '^ *Compiling' test.log | tail -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+      - run: tsc -p ui
+      - run: cargo install tauri-cli --version "^2" --locked
+      - name: Build
+        working-directory: src-tauri
+        run: |
+          set -o pipefail
+          cargo tauri build --bundles nsis 2>&1 | tee build.log || { echo "::error::$(grep -v '^ *Compiling' build.log | tail -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quillforge-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Quillforge/*.exe" | Where-Object Name -ne "uninstall.exe" | Select-Object -First 1
+          if (-not $exe) { Write-Host "::error::not installed"; exit 1 }
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 15
+          $app.Refresh()
+          if ($app.HasExited) { Write-Host "::error::app exited with code $($app.ExitCode)"; exit 1 }
+          if ($app.MainWindowTitle -ne "Quillforge") { Write-Host "::error::no window: '$($app.MainWindowTitle)'"; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $bitmap.Save("$PWD/app-windows.png")
+          Stop-Process -Id $app.Id -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-windows
+          path: app-windows.png
